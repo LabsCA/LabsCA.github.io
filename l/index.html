@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Abriendo enlace…</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Abriendo enlace…">
+<meta property="og:title" content="Enlace">
+<meta property="og:description" content="Toca para abrir.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    background: #F4F5F7; color: #1C1C22;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    text-align: center;
+  }
+  main { max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .giro {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 3px solid #D5D8E0; border-top-color: #5F6470;
+    animation: giro .8s linear infinite;
+  }
+  @keyframes giro { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .giro { animation: none; } }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  p { margin: 0; font-size: 15px; line-height: 1.45; color: #5F6470; }
+  button, a.boton {
+    display: inline-block; margin-top: 4px;
+    padding: 11px 20px; min-height: 44px;
+    border: 0; border-radius: 999px;
+    background: #1C1C22; color: #fff;
+    font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="giro" id="giro" aria-hidden="true"></div>
+  <h1 id="titulo">Abriendo enlace…</h1>
+  <p id="texto" hidden></p>
+  <button type="button" id="reintentar" hidden>Reintentar</button>
+  <a class="boton" id="abrir" hidden rel="noopener noreferrer">Abrir enlace</a>
+</main>
+<script>
+(function () {
+  // -------------------------------------------------------------------------
+  // Página de salida del acortador de enlaces de App redes (v3.18).
+  // Enlace: https://labsca.github.io/l/#CODIGO-palabra
+  // Solo el CÓDIGO (10 caracteres antes del primer guion) identifica el enlace; la palabra es decorativa.
+  // La dirección de Apps Script se toma de la página principal (labsca.github.io/index.html), igual que el
+  // envoltorio /appredes/. Si prefieres fijarla aquí, pega la URL que termina en /exec entre las comillas.
+  // -------------------------------------------------------------------------
+  var APP_URL_FIJA = '';
+  var ESPERA_MS = 8000;
+
+  var PATRON = /https:\/\/script\.google\.com\/(?:a\/[^\/"']+\/)?macros\/s\/[A-Za-z0-9_-]+\/exec/;
+  var CODIGO = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
+
+  var giro = document.getElementById('giro');
+  var titulo = document.getElementById('titulo');
+  var texto = document.getElementById('texto');
+  var reintentar = document.getElementById('reintentar');
+  var abrir = document.getElementById('abrir');
+
+  function estado(t, p, conReintento) {
+    giro.hidden = !!p;
+    titulo.textContent = t;
+    texto.textContent = p || '';
+    texto.hidden = !p;
+    reintentar.hidden = !conReintento;
+  }
+
+  function codigoDeLaDireccion() {
+    var h = (location.hash || '').slice(1);
+    try { h = decodeURIComponent(h); } catch (e) { /* se usa tal cual */ }
+    return h.trim().split('-')[0].toUpperCase();
+  }
+
+  function dispositivo() {
+    try { if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') return navigator.userAgentData.mobile ? 'm' : 'e'; } catch (e) {}
+    return /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'm' : 'e';
+  }
+
+  function obtenerUrl() {
+    if (PATRON.test(APP_URL_FIJA)) return Promise.resolve(APP_URL_FIJA);
+    return fetch('../index.html', { cache: 'no-store' })
+      .then(function (r) { return r.text(); })
+      .then(function (txt) { var m = txt.match(PATRON); if (!m) throw new Error('sin url'); return m[0]; });
+  }
+
+  function conTiempo(promesa, ms) {
+    return new Promise(function (ok, mal) {
+      var t = setTimeout(function () { mal(new Error('tiempo')); }, ms);
+      promesa.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); mal(e); });
+    });
+  }
+
+  var codigo = codigoDeLaDireccion();
+  var yendo = false;
+
+  function ir() {
+    if (!CODIGO.test(codigo)) { estado('Enlace no disponible', 'Revisa que el enlace esté completo.', false); return; }
+    estado('Abriendo enlace…', '', false);
+    var idioma = String(navigator.language || '').slice(0, 20);
+    conTiempo(obtenerUrl().then(function (url) {
+      return fetch(url + '?l=' + encodeURIComponent(codigo) + '&d=' + dispositivo() + '&i=' + encodeURIComponent(idioma),
+        { method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'follow', referrerPolicy: 'no-referrer' });
+    }).then(function (r) { return r.json(); }), ESPERA_MS).then(function (d) {
+      if (d && d.ok && /^https?:\/\//i.test(String(d.destino || ''))) {
+        yendo = true;
+        abrir.href = d.destino;
+        location.replace(d.destino);
+        return;
+      }
+      if (d && d.motivo === 'no_disponible') { estado('Enlace no disponible', 'Este enlace ya no está activo o no existe.', false); return; }
+      estado('No se pudo abrir el enlace', 'Inténtalo de nuevo en un momento.', true);
+    }).catch(function () {
+      estado('Está tardando más de lo normal', 'Revisa tu conexión e inténtalo de nuevo.', true);
+    });
+  }
+
+  reintentar.addEventListener('click', ir);
+  // Si alguien corrige el enlace en la barra de direcciones (solo cambia lo que va después de #), se vuelve a intentar.
+  window.addEventListener('hashchange', function () { codigo = codigoDeLaDireccion(); ir(); });
+
+  // Al volver con «atrás» desde el destino, la página puede salir de la memoria del navegador: no se cuenta otro clic.
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted && yendo) { estado('Enlace abierto', '', false); giro.hidden = true; abrir.hidden = false; }
+  });
+
+  ir();
+})();
+</script>
+</body>
+</html>
