@@ -5,47 +5,61 @@
 <title>App redes</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#5B5BD6">
+<meta name="theme-color" content="#5B5BD6" id="color-tema">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="App redes">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="iconos/icono.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="iconos/favicon-32.png">
-<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest?v=3.20">
+<link rel="icon" type="image/svg+xml" href="iconos/icono.svg?v=3.20">
+<link rel="icon" type="image/png" sizes="32x32" href="iconos/favicon-32.png?v=3.20">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png?v=3.20">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    /* v3.19: marca de la app, logo A «Ruta» (índigo y lima) */
+    /* v3.19: marca de la app, logo A «Ruta» (índigo y lima). v3.20 (J4): «r» sin cuadro en la pantalla de carga, como en el lienzo */
     --indigo: #5B5BD6;
     --indigo-l: #B9B9F2;
     --lima: #D4F45C;
     --blanco: #FFFFFF;
+    --fondo-app: #EAF3FB;   /* = --bg de Styles.html: lo que se vea alrededor del marco es del color de la app */
+    --barra-app: #1C1C22;   /* = --ink: encabezado de la app en el teléfono */
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0;
     width: 100%; height: 100%;
     overflow: hidden;
-    background: var(--indigo);
+    overscroll-behavior: none;
+    background: var(--fondo-app);
   }
-  /* La app ocupa toda la pantalla, respetando la muesca del celular */
-  #app {
+  /* v3.20: la app ocupa toda la pantalla con top/bottom (sin altura en dvh). Antes la altura era calc(100dvh − muesca):
+     en Android con barra de gestos 100dvh puede ser más corto que la pantalla y abajo quedaba una franja del fondo de la página
+     (el púrpura del envoltorio viejo). Ahora el marco llega al borde y, si algo se asomara, es del mismo color que la app. */
+  /* Un iframe no se estira con top/bottom (se queda en 300 × 150): lo hace el contenedor, y el iframe mide el 100 % de él. */
+  #marco {
     position: fixed;
     top: env(safe-area-inset-top, 0px);
-    left: 0; right: 0;
-    bottom: 0;
-    width: 100%;
-    height: calc(100dvh - env(safe-area-inset-top, 0px));
+    left: 0; right: 0; bottom: 0;
+    background: var(--fondo-app);
+  }
+  #app {
+    display: block;
+    width: 100%; height: 100%;
     border: 0;
-    background: #fff;
+    background: var(--fondo-app);
     opacity: 0;
     transition: opacity .35s ease;
   }
   #app.lista { opacity: 1; }
+  /* Franja de la muesca (solo existe en teléfonos con muesca): mismo color que el encabezado de la app */
+  #muesca {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--barra-app);
+  }
 
   /* Pantalla de carga */
   #carga {
@@ -68,6 +82,8 @@
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     font-weight: 800;
     font-size: 30px;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
     color: var(--blanco);
   }
   #estado {
@@ -112,16 +128,17 @@
 <body>
 
 <div id="carga">
-  <img src="iconos/icono.svg" alt="">
+  <img src="iconos/marca-blanca.svg" alt="">
   <h1>App redes</h1>
   <div class="puntos"><span></span><span></span><span></span></div>
   <p id="estado">Cargando</p>
   <div id="ayuda"></div>
 </div>
 
-<iframe id="app" title="App redes"
+<div id="muesca" aria-hidden="true"></div>
+<div id="marco"><iframe id="app" title="App redes"
   allow="clipboard-read; clipboard-write; fullscreen; camera; microphone; web-share"
-  referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
 
 <script>
 (function () {
@@ -176,6 +193,9 @@
       clearTimeout(tiempo);
       marco.classList.add('lista');
       carga.classList.add('oculta');
+      // v3.20: la barra del sistema toma el color del encabezado de la app (en la carga sigue índigo)
+      var tema = document.getElementById('color-tema');
+      if (tema) tema.setAttribute('content', '#1C1C22');
       setTimeout(function () { carga.style.display = 'none'; }, 400);
     }, { once: true });
 
@@ -198,7 +218,8 @@
 
   // Registro del service worker (permite instalarla como app en Android)
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    // v3.20: sin caché del navegador para el propio sw.js, y se busca uno nuevo en cada apertura
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); }).catch(function () {});
   }
 })();
 </script>
